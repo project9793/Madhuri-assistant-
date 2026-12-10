@@ -24,8 +24,16 @@ jobs:
           unzip -q madhuri-ai.zip -d s && cd s/madhuri-ai
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           gradle :app:assembleDebug --no-daemon --stacktrace
+      # Artifact storage on this account is full, so this step is optional:
+      # the release below carries the APK and does not use artifact quota.
       - uses: actions/upload-artifact@v4
-        with: {name: madhuri-ai-debug-apk, path: s/madhuri-ai/app/build/outputs/apk/debug/*.apk}
+        continue-on-error: true
+        with:
+          name: madhuri-ai-debug-apk
+          path: s/madhuri-ai/app/build/outputs/apk/debug/*.apk
+          retention-days: 2
+      - name: Show what was built
+        run: ls -lh s/madhuri-ai/app/build/outputs/apk/debug/
       - name: Publish release with the APK
         uses: softprops/action-gh-release@v2
         with:
