@@ -21,9 +21,10 @@ jobs:
           /opt/gradle-9.6.0/bin/gradle --version | head -4
       - name: Build the APK
         run: |
+          set -o pipefail
           unzip -q madhuri-ai.zip -d s && cd s/madhuri-ai
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle :app:assembleDebug --no-daemon --stacktrace
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee /tmp/build.log
       # Artifact storage on this account is full, so this step is optional:
       # the release below carries the APK and does not use artifact quota.
       - uses: actions/upload-artifact@v4
@@ -32,6 +33,24 @@ jobs:
           name: madhuri-ai-debug-apk
           path: s/madhuri-ai/app/build/outputs/apk/debug/*.apk
           retention-days: 2
+      # So the build error is readable from the Releases API even when the
+      # Actions log is not available.
+      - name: Write failure report
+        if: failure()
+        run: |
+          {
+            echo "The build failed. The last lines of the log:"
+            echo '```'
+            grep -E "^e: |error:|FAILURE|Caused by" /tmp/build.log | head -40 || tail -60 /tmp/build.log
+            echo '```'
+          } > /tmp/error.md
+      - name: Publish failure report
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: failed-${{ github.run_number }}
+          name: "Build ${{ github.run_number }} failed"
+          body_path: /tmp/error.md
       - name: Show what was built
         run: ls -lh s/madhuri-ai/app/build/outputs/apk/debug/
       - name: Publish release with the APK
